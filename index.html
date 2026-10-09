@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <title>CBT Online - PKBM Bidara Balya</title>
-  <link rel="manifest" href="manifest.json">
-  
+
   <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -1672,84 +1671,44 @@ async function selesaiUjian() {
         timerInterval = null;
     }
 
-    // Ambil data soal
-    const soalUjian = window.soalUjian || [];
     const jawabanSiswa = window.jawabanSiswa || {};
-
-    const total = soalUjian.length;
-
-    // Hitung jawaban
-    let dijawab = 0;
-    let benar = 0;
-
-    soalUjian.forEach(function(soal) {
-
-        const jawaban = jawabanSiswa[soal.id];
-
-        if (jawaban) {
-            dijawab++;
-
-            const jawabanBenar = String(
-                soal.jawaban_benar || ""
-            ).trim().toUpperCase();
-
-            const jawabanUser = String(
-                jawaban
-            ).trim().toUpperCase();
-
-            if (jawabanUser === jawabanBenar) {
-                benar++;
-            }
-        }
-    });
-
-    const salah = dijawab - benar;
-    const kosong = total - dijawab;
-
-    const nilai = total > 0
-        ? Math.round((benar / total) * 100)
-        : 0;
-
-    // =========================================
-    // SIMPAN HASIL UJIAN KE DATABASE
-    // =========================================
-
     const siswa = JSON.parse(sessionStorage.getItem("siswa") || "null");
     const ujian = window.ujianAktif;
 
-    if (siswa && ujian) {
-
-        const { error: errorSimpan } = await supabaseClient
-            .from("hasil_ujian")
-            .insert({
-                siswa_id: siswa.id,
-                ujian_id: ujian.id,
-                jawaban_siswa: jawabanSiswa,
-                jumlah_benar: benar,
-                jumlah_salah: salah,
-                nilai: nilai
-            });
-
-        if (errorSimpan) {
-            console.error(errorSimpan);
-            alert(
-                "Gagal menyimpan hasil ujian ke server: " +
-                errorSimpan.message +
-                "\n\nCatat nilai kamu secara manual dan hubungi admin."
-            );
-        } else {
-            localStorage.removeItem("jawabanSementara_" + ujian.id);
-        }
+    if (!siswa || !ujian) {
+        alert("Data siswa/ujian tidak ditemukan. Silakan login ulang.");
+        window.location.reload();
+        return;
     }
+
+    // Nilai dihitung di server (kunci jawaban tidak pernah dikirim ke browser)
+    const { data: hasil, error: errorNilai } = await supabaseClient
+        .rpc("nilai_ujian", {
+            p_siswa_id: siswa.id,
+            p_ujian_id: ujian.id,
+            p_jawaban: jawabanSiswa
+        });
+
+    if (errorNilai) {
+        console.error(errorNilai);
+        alert(
+            "Gagal menyimpan hasil ujian ke server: " +
+            errorNilai.message +
+            "\n\nHubungi admin. Jawaban kamu masih tersimpan di perangkat ini."
+        );
+        return;
+    }
+
+    localStorage.removeItem("jawabanSementara_" + ujian.id);
 
     alert(
         "UJIAN SELESAI\n\n" +
-        "Total soal : " + total + "\n" +
-        "Dijawab    : " + dijawab + "\n" +
-        "Benar      : " + benar + "\n" +
-        "Salah      : " + salah + "\n" +
-        "Kosong     : " + kosong + "\n\n" +
-        "NILAI : " + nilai
+        "Total soal : " + hasil.total + "\n" +
+        "Dijawab    : " + hasil.dijawab + "\n" +
+        "Benar      : " + hasil.benar + "\n" +
+        "Salah      : " + hasil.salah + "\n" +
+        "Kosong     : " + hasil.kosong + "\n\n" +
+        "NILAI : " + hasil.nilai
     );
 
     window.location.reload();
@@ -1795,15 +1754,6 @@ function mulaiTimer() {
 
    
   </script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js')
-        .then(reg => console.log('Service Worker berhasil didaftarkan!'))
-        .catch(err => console.log('Gagal mendaftarkan Service Worker:', err));
-    });
-  }
-</script>
+
 </body>
 </html>
-
