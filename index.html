@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
   <title>CBT Online - PKBM Bidara Balya</title>
 
   <!-- Supabase -->
@@ -1816,6 +1820,17 @@ function mulaiTimer() {
 }
 
    
+  </script>
+
+  <script>
+    // PWA: daftarkan service worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js')
+          .then(function () { console.log('Service Worker berhasil didaftarkan!'); })
+          .catch(function (err) { console.log('Service Worker gagal didaftarkan:', err); });
+      });
+    }
   </script>
 
 </body>
