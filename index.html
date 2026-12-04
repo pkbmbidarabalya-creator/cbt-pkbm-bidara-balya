@@ -718,18 +718,32 @@
     #iuran-modal{display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);
       align-items:center;justify-content:center;padding:16px}
     #iuran-modal.show{display:flex}
-    .iuran-box{background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:92vh;
-      overflow-y:auto;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+    .iuran-box{background:#fff;border-radius:16px;max-width:420px;width:100%;
+      max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;
+      box-shadow:0 20px 50px rgba(0,0,0,.3);overflow:hidden}
+    .iuran-scroll{overflow-y:auto;padding:20px 20px 8px;-webkit-overflow-scrolling:touch}
+    .iuran-aksi{padding:8px 20px 18px;border-top:1px solid #eef2f7;background:#fff}
     .iuran-box h3{margin:0 0 8px;font-family:'Poppins',sans-serif;color:#1e3a8a;font-size:18px}
     .iuran-box p{margin:0 0 10px;color:#334155;font-size:14px;line-height:1.55}
+    .iuran-box p.iuran-kecil{font-size:12px;color:#64748b;margin:8px 0 6px;text-align:center}
+    .iuran-box p.iuran-penting{font-size:13px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;
+      border-radius:10px;padding:8px 10px}
     .iuran-badge{display:inline-block;background:#dcfce7;color:#166534;font-size:12px;
       font-weight:600;padding:3px 10px;border-radius:999px;margin-bottom:10px}
-    .iuran-qris{width:100%;border-radius:12px;border:1px solid #e2e8f0;margin:6px 0 12px}
+    .iuran-qris{display:block;width:100%;max-width:300px;margin:8px auto 4px;border-radius:14px;
+      border:1px solid #e2e8f0}
     .iuran-btn{display:block;width:100%;padding:11px;border-radius:10px;border:0;margin-top:8px;
       font-size:14px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box}
     .iuran-btn.simpan{background:#2563eb;color:#fff}
     .iuran-btn.wa{background:#16a34a;color:#fff}
     .iuran-btn.tutup{background:#f1f5f9;color:#475569}
+    #iuran-status{font-size:12px;color:#166534;text-align:center;margin:6px 0 0}
+    #iuran-status:empty{display:none}
+    /* Kartu info iuran di dashboard (tampil hanya jika iuran aktif) */
+    .iuran-info{display:none;width:100%;box-sizing:border-box;margin-top:12px;padding:11px 14px;
+      border-radius:12px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a;
+      font-size:13.5px;font-weight:600;cursor:pointer;text-align:center}
+    .iuran-info.show{display:block}
   </style>
 </head>
 
@@ -830,6 +844,10 @@
 
         </div>
 
+        <button class="iuran-info" id="iuran-info-btn" type="button" onclick="bukaIuran()">
+          Info Iuran Sukarela &amp; QRIS
+        </button>
+
         <button class="logout" onclick="logoutUser()">
           Keluar
         </button>
@@ -846,51 +864,137 @@
   </div>
 
   <!-- ===== MODAL IURAN SUKARELA + QRIS ===== -->
-  <div id="iuran-modal" role="dialog" aria-modal="true">
+  <div id="iuran-modal" role="dialog" aria-modal="true" aria-labelledby="iuran-judul">
     <div class="iuran-box">
-      <span class="iuran-badge">Bersifat sukarela</span>
-      <h3>Terima kasih telah belajar bersama kami</h3>
-      <p id="iuran-teks"></p>
-      <img class="iuran-qris" src="qris-pkbm.png" alt="QRIS PKBM Bidara Balya">
-      <a class="iuran-btn simpan" href="qris-pkbm.png" download="QRIS-PKBM-Bidara-Balya.png">Simpan Gambar QRIS</a>
-      <a class="iuran-btn wa" id="iuran-wa" href="#" target="_blank" rel="noopener">Konfirmasi via WhatsApp</a>
-      <button class="iuran-btn tutup" type="button" onclick="tutupIuran()">Nanti Saja — Lanjut ke Ujian</button>
+      <div class="iuran-scroll">
+        <span class="iuran-badge">Bersifat sukarela</span>
+        <h3 id="iuran-judul">Terima kasih telah belajar bersama kami</h3>
+        <p id="iuran-teks"></p>
+        <img class="iuran-qris" id="iuran-gambar" src="qris-pkbm-modal.jpg" alt="QRIS PKBM Bidara Balya">
+        <p class="iuran-kecil">Jika tombol Simpan tidak berfungsi, tekan lama gambar lalu pilih Simpan.</p>
+        <p class="iuran-penting">Sebelum membayar, pastikan nama penerima tertulis <b>PKBM BIDARA BALYA, SCHOOL</b>.</p>
+      </div>
+      <div class="iuran-aksi">
+        <button class="iuran-btn simpan" type="button" onclick="simpanQris()">Simpan QRIS ke Galeri</button>
+        <p id="iuran-status" role="status"></p>
+        <a class="iuran-btn wa" id="iuran-wa" href="#" target="_blank" rel="noopener" style="display:none">Sudah Bayar? Konfirmasi via WhatsApp</a>
+        <button class="iuran-btn tutup" type="button" onclick="tutupIuran()">Nanti Saja — Lanjut ke Ujian</button>
+      </div>
     </div>
   </div>
 
   <script>
     /* ===== KONFIGURASI IURAN (isi sebelum diaktifkan) ===== */
     var IURAN_AKTIF = false;               // ubah ke true kalau sudah siap dipakai siswa
-    var IURAN_NOMINAL = 'Rp 0';            // contoh: 'Rp 25.000'
+    var IURAN_NOMINAL = 'Rp 0';            // contoh: 'Rp 25.000' (kalau 'Rp 0', nominal tidak ditampilkan)
     var IURAN_KETERANGAN = 'iuran kegiatan ujian'; // sesuai keputusan pengurus
-    var IURAN_WA = '62XXXXXXXXXX';         // nomor admin: 62..., tanpa + dan tanpa 0 di depan
+    var IURAN_WA = '6282321291933';        // nomor WA admin PKBM: 62..., tanpa + dan tanpa 0 di depan (kalau diisi tidak valid, tombol WA disembunyikan)
+    var IURAN_GAMBAR_UNDUH = 'qris-pkbm-unduh.jpg';   // poster yang tersimpan di galeri siswa
+    var IURAN_NAMA_FILE = 'QRIS-PKBM-Bidara-Balya.jpg';
     /* ======================================================= */
 
+    var _iuranNisn = '';
+    var _qrisFile = null;   // disiapkan di depan agar tombol Simpan langsung bekerja (penting untuk iPhone)
+
+    function _modeTesIuran(){ return location.search.indexOf('tesiuran') !== -1; } // buka URL dengan ?tesiuran untuk uji tampilan
+    function _kunciIuran(){ return 'iuran_dilihat_' + _iuranNisn; }
+
+    function siapkanQris(){
+      if (_qrisFile || !window.fetch) return;
+      fetch(IURAN_GAMBAR_UNDUH).then(function(r){ return r.blob(); }).then(function(b){
+        _qrisFile = new File([b], IURAN_NAMA_FILE, { type: b.type || 'image/jpeg' });
+      }).catch(function(){});
+    }
+
+    function isiIuran(nama, nisn){
+      var nominalAda = IURAN_NOMINAL && !/^Rp\s*0+$/i.test(String(IURAN_NOMINAL).trim());
+      var teks = 'Halo, ' + nama + '. Bagi yang berkenan, silakan berpartisipasi dalam ' +
+        IURAN_KETERANGAN + (nominalAda ? ' sebesar ' + IURAN_NOMINAL : '') + '. ' +
+        'Simpan QRIS di bawah, lalu unggah dari galeri lewat menu Scan di e-wallet atau m-banking. ' +
+        'Tidak wajib dan tidak memengaruhi ujian.';
+      document.getElementById('iuran-teks').textContent = teks;
+      var waBtn = document.getElementById('iuran-wa');
+      if (/^62\d{8,13}$/.test(IURAN_WA)) {
+        var pesan = 'Halo Admin PKBM Bidara Balya, saya ' + nama + ' (NISN ' + nisn +
+          ') sudah melakukan pembayaran ' + IURAN_KETERANGAN + '. Bukti pembayaran saya lampirkan di chat ini.';
+        waBtn.href = 'https://wa.me/' + IURAN_WA + '?text=' + encodeURIComponent(pesan);
+        waBtn.style.display = 'block';
+      } else {
+        waBtn.style.display = 'none';
+      }
+    }
+
+    function bukaIuran(){
+      document.getElementById('iuran-status').textContent = '';
+      document.getElementById('iuran-modal').classList.add('show');
+      siapkanQris();
+    }
+
+    // Dipanggil setelah dashboard tampil. Modal muncul otomatis HANYA pada login pertama tiap siswa (per perangkat).
     function tampilkanIuran(nama, nisn){
       try{
-        var modeTes = location.search.indexOf('tesiuran') !== -1; // buka URL dengan ?tesiuran untuk uji tampilan
-        if (!IURAN_AKTIF && !modeTes) return;
-        if (sessionStorage.getItem('iuran_sudah_tampil')) return;   // sekali per sesi
-        var teks = 'Halo, ' + nama + '. Bagi yang berkenan, kami membuka kesempatan berpartisipasi dalam ' +
-          IURAN_KETERANGAN + ' sebesar ' + IURAN_NOMINAL + '. Scan QRIS di bawah, atau simpan gambarnya lalu ' +
-          'buka dari galeri di aplikasi e-wallet/m-banking. Ujian Anda tetap dapat dilanjutkan.';
-        document.getElementById('iuran-teks').textContent = teks;
-        var pesan = 'Halo Admin PKBM Bidara Balya, saya ' + nama + ' (NISN ' + nisn +
-          ') sudah melakukan pembayaran ' + IURAN_KETERANGAN + '.';
-        document.getElementById('iuran-wa').href = 'https://wa.me/' + IURAN_WA + '?text=' + encodeURIComponent(pesan);
-        document.getElementById('iuran-modal').classList.add('show');
-        sessionStorage.setItem('iuran_sudah_tampil', '1');
+        if (!IURAN_AKTIF && !_modeTesIuran()) return;
+        _iuranNisn = String(nisn);
+        isiIuran(nama, nisn);
+        var tombolInfo = document.getElementById('iuran-info-btn');
+        if (tombolInfo) tombolInfo.classList.add('show');   // jalan pintas untuk membuka lagi kapan saja
+        var sudahLihat = false;
+        try { sudahLihat = !!localStorage.getItem(_kunciIuran()); } catch(e){}
+        if (_modeTesIuran() || !sudahLihat) bukaIuran();
       }catch(e){ /* gagal? diam saja: login & ujian tetap berjalan */ }
     }
+
     function tutupIuran(){
       document.getElementById('iuran-modal').classList.remove('show');
+      try { if (!_modeTesIuran() && _iuranNisn) localStorage.setItem(_kunciIuran(), '1'); } catch(e){}
+    }
+
+    async function simpanQris(){
+      var status = document.getElementById('iuran-status');
+      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      try {
+        var file = _qrisFile;
+        if (!file) {
+          var resp = await fetch(IURAN_GAMBAR_UNDUH);
+          var blob = await resp.blob();
+          file = new File([blob], IURAN_NAMA_FILE, { type: blob.type || 'image/jpeg' });
+          _qrisFile = file;
+        }
+        // iPhone/iPad: lembar bagikan (ada pilihan "Simpan Gambar")
+        if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'QRIS PKBM Bidara Balya' });
+          status.textContent = '';
+          return;
+        }
+        // Android & komputer: unduh langsung
+        var objUrl = URL.createObjectURL(file);
+        var a = document.createElement('a');
+        a.href = objUrl; a.download = IURAN_NAMA_FILE;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(objUrl); }, 1500);
+        status.textContent = 'Gambar QRIS diunduh. Cek galeri atau folder Download.';
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;      // siswa membatalkan lembar bagikan
+        window.open(IURAN_GAMBAR_UNDUH, '_blank');      // cadangan: buka gambar, lalu tekan lama
+        status.textContent = 'Tekan lama gambar yang terbuka, lalu pilih Simpan.';
+      }
     }
   </script>
 
   <script>
   function logoutUser() {
+    // Simpan penanda iuran agar notifikasi tidak muncul lagi tiap login
+    var penandaIuran = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('iuran_dilihat_') === 0) penandaIuran[k] = localStorage.getItem(k);
+      }
+    } catch (e) {}
     localStorage.clear();
     sessionStorage.clear();
+    try { for (var k2 in penandaIuran) localStorage.setItem(k2, penandaIuran[k2]); } catch (e) {}
     window.location.reload();
 }
     // ================================

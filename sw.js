@@ -1,11 +1,12 @@
-const CACHE_NAME = 'cbt-pwa-v2';
+const CACHE_NAME = 'cbt-pwa-v3';
 const urlsToCache = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './qris-pkbm.png'
+  './qris-pkbm-modal.jpg',
+  './qris-pkbm-unduh.jpg'
 ];
 
 self.addEventListener('install', event => {
