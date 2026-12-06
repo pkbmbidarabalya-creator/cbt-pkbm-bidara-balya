@@ -232,6 +232,110 @@
       font-weight: 600;
     }
 
+    /* ============ LUPA NISN ============ */
+
+    .lupa-link {
+      display: block;
+      width: 100%;
+      margin-top: 14px;
+      padding: 10px;
+      background: none;
+      border: none;
+      color: var(--blue-600);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .lupa-panel {
+      margin-top: 8px;
+      padding: 18px 16px 16px;
+      border: 1.5px solid var(--line);
+      border-radius: var(--radius-md);
+      background: #f8faff;
+    }
+
+    .lupa-judul {
+      font-family: 'Poppins', 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .lupa-ket {
+      font-size: 12.5px;
+      color: var(--slate);
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .lupa-panel select {
+      width: 100%;
+      padding: 14px 16px;
+      border: 1.5px solid var(--line);
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      outline: none;
+      margin-bottom: 18px;
+      font-family: inherit;
+      color: var(--ink);
+      background: var(--white);
+    }
+
+    .lupa-panel select:focus {
+      border-color: var(--blue-600);
+      box-shadow: 0 0 0 4px rgba(37,99,235,.12);
+    }
+
+    .lupa-panel select:disabled {
+      background: var(--bg);
+      color: var(--slate);
+    }
+
+    .lupa-hasil {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .lupa-hasil:empty {
+      display: none;
+    }
+
+    .lupa-hasil.gagal {
+      background: #fef2f2;
+      color: #dc2626;
+      font-weight: 600;
+    }
+
+    .lupa-hasil.ok {
+      background: #f0fdf4;
+      color: #166534;
+    }
+
+    .lupa-hasil .lupa-nisn {
+      display: block;
+      margin: 6px 0 12px;
+      font-family: 'Poppins', 'Inter', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--ink);
+      user-select: all;
+    }
+
+    .lupa-hasil a {
+      color: inherit;
+      text-decoration: underline;
+    }
+
     .student-name {
       text-align: center;
       font-size: 20px;
@@ -795,6 +899,50 @@
           </button>
 
         </form>
+
+        <button type="button" class="lupa-link" id="lupaToggle" aria-expanded="false" aria-controls="lupaPanel">
+          Lupa NISN?
+        </button>
+
+        <div class="lupa-panel" id="lupaPanel" hidden>
+
+          <p class="lupa-judul">Cari NISN Kamu</p>
+
+          <p class="lupa-ket">
+            Ketik <b>nama lengkap</b> sampai selesai (huruf besar/kecil bebas),
+            lalu pilih paket dan kelas.
+          </p>
+
+          <label for="lupaNama">Nama lengkap</label>
+          <input
+            type="text"
+            id="lupaNama"
+            placeholder="Contoh: Budi Santoso"
+            maxlength="100"
+            autocomplete="off"
+            autocapitalize="words"
+          >
+
+          <label for="lupaPaket">Paket</label>
+          <select id="lupaPaket">
+            <option value="">Pilih paket</option>
+            <option value="A">Paket A (setara SD)</option>
+            <option value="B">Paket B (setara SMP)</option>
+            <option value="C">Paket C (setara SMA)</option>
+          </select>
+
+          <label for="lupaKelas">Kelas</label>
+          <select id="lupaKelas" disabled>
+            <option value="">Pilih paket dulu</option>
+          </select>
+
+          <button type="button" class="btn-primary" id="lupaCari">
+            Cari NISN
+          </button>
+
+          <div class="lupa-hasil" id="lupaHasil" role="status" aria-live="polite"></div>
+
+        </div>
 
         <div class="info">
           ℹ️ Login menggunakan NISN siswa.
@@ -1939,6 +2087,183 @@ function mulaiTimer() {
 }
 
    
+  </script>
+
+  <script>
+    // ================================
+    // LUPA NISN (cari NISN lewat nama lengkap + paket + kelas)
+    // Berdiri sendiri: tidak mengubah logika login yang sudah ada.
+    // ================================
+    (function () {
+
+      var KELAS = {
+        A: ['Kelas IV', 'Kelas V', 'Kelas VI'],
+        B: ['Kelas VII', 'Kelas VIII', 'Kelas IX'],
+        C: ['Kelas X', 'Kelas XI', 'Kelas XII']
+      };
+      var NOMOR_WA = '6282321291933';
+      var MAKS_GAGAL = 5;
+      var JEDA_MS = 60000;
+
+      var gagal = 0;
+      var kunciSampai = 0;
+      var sibuk = false;
+
+      function el(id) { return document.getElementById(id); }
+
+      var toggle = el('lupaToggle');
+      var panel = el('lupaPanel');
+      var inNama = el('lupaNama');
+      var selPaket = el('lupaPaket');
+      var selKelas = el('lupaKelas');
+      var btnCari = el('lupaCari');
+      var hasil = el('lupaHasil');
+
+      if (!toggle || !panel) { return; }
+
+      function kosongkanHasil() {
+        hasil.className = 'lupa-hasil';
+        hasil.textContent = '';
+      }
+
+      function tampilGagal(teks, denganWA) {
+        hasil.className = 'lupa-hasil gagal';
+        hasil.textContent = teks;
+        if (denganWA) {
+          hasil.appendChild(document.createElement('br'));
+          var a = document.createElement('a');
+          a.href = 'https://wa.me/' + NOMOR_WA;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = 'Hubungi admin via WhatsApp';
+          hasil.appendChild(a);
+        }
+      }
+
+      function tampilBerhasil(nama, nisn) {
+        hasil.className = 'lupa-hasil ok';
+        hasil.textContent = '';
+
+        var sapa = document.createElement('span');
+        sapa.textContent = 'Halo, ' + nama + '. NISN kamu:';
+        hasil.appendChild(sapa);
+
+        var angka = document.createElement('span');
+        angka.className = 'lupa-nisn';
+        angka.textContent = nisn;
+        hasil.appendChild(angka);
+
+        var pakai = document.createElement('button');
+        pakai.type = 'button';
+        pakai.className = 'btn-primary';
+        pakai.textContent = 'Pakai NISN ini →';
+        pakai.addEventListener('click', function () {
+          var kolom = el('nisn');
+          if (kolom) { kolom.value = nisn; }
+          panel.hidden = true;
+          toggle.setAttribute('aria-expanded', 'false');
+          if (kolom) { kolom.focus(); }
+        });
+        hasil.appendChild(pakai);
+      }
+
+      toggle.addEventListener('click', function () {
+        var buka = panel.hidden;
+        panel.hidden = !buka;
+        toggle.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        if (buka) { inNama.focus(); }
+      });
+
+      selPaket.addEventListener('change', function () {
+        var daftar = KELAS[selPaket.value] || [];
+        selKelas.innerHTML = '';
+        var awal = document.createElement('option');
+        awal.value = '';
+        awal.textContent = daftar.length ? 'Pilih kelas' : 'Pilih paket dulu';
+        selKelas.appendChild(awal);
+        daftar.forEach(function (k) {
+          var o = document.createElement('option');
+          o.value = k;
+          o.textContent = k;
+          selKelas.appendChild(o);
+        });
+        selKelas.disabled = !daftar.length;
+        kosongkanHasil();
+      });
+
+      async function cari() {
+
+        if (sibuk) { return; }
+
+        var sekarang = Date.now();
+        if (sekarang < kunciSampai) {
+          var detik = Math.ceil((kunciSampai - sekarang) / 1000);
+          tampilGagal('Terlalu banyak percobaan. Coba lagi dalam ' + detik + ' detik.', true);
+          return;
+        }
+
+        var nama = inNama.value.trim().replace(/\s+/g, ' ');
+        var paket = selPaket.value;
+        var kelas = selKelas.value;
+
+        if (nama.length < 5) {
+          tampilGagal('Ketik nama lengkap kamu sampai selesai.', false);
+          return;
+        }
+        if (!paket || !kelas) {
+          tampilGagal('Pilih paket dan kelas kamu.', false);
+          return;
+        }
+
+        sibuk = true;
+        btnCari.disabled = true;
+        btnCari.textContent = 'Mencari...';
+        kosongkanHasil();
+
+        try {
+
+          var res = await supabaseClient.rpc('cari_nisn', {
+            p_nama: nama,
+            p_paket: paket,
+            p_kelas: kelas
+          });
+
+          if (res.error) { throw res.error; }
+
+          if (res.data && res.data.length > 0) {
+            gagal = 0;
+            tampilBerhasil(res.data[0].nama, res.data[0].nisn);
+          } else {
+            gagal++;
+            if (gagal >= MAKS_GAGAL) {
+              gagal = 0;
+              kunciSampai = Date.now() + JEDA_MS;
+              tampilGagal('Data belum ditemukan setelah beberapa kali mencoba. Tunggu 1 menit atau hubungi admin.', true);
+            } else {
+              tampilGagal('Data tidak ditemukan. Periksa penulisan nama lengkap, paket, dan kelas. Jika tetap gagal, hubungi admin.', true);
+            }
+          }
+
+        } catch (err) {
+          console.error(err);
+          tampilGagal('Terjadi kesalahan saat menghubungkan ke server. Coba lagi sebentar lagi.', false);
+        } finally {
+          sibuk = false;
+          btnCari.disabled = false;
+          btnCari.textContent = 'Cari NISN';
+        }
+      }
+
+      btnCari.addEventListener('click', cari);
+
+      inNama.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          cari();
+        }
+      });
+
+    })();
   </script>
 
   <script>
