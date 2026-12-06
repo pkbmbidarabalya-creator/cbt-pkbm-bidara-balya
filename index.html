@@ -909,8 +909,8 @@
           <p class="lupa-judul">Cari NISN Kamu</p>
 
           <p class="lupa-ket">
-            Ketik <b>nama lengkap</b> sampai selesai (huruf besar/kecil bebas),
-            lalu pilih paket dan kelas.
+            Ketik <b>nama lengkap</b> kamu sampai selesai (huruf besar/kecil bebas),
+            lalu klik Cari NISN.
           </p>
 
           <label for="lupaNama">Nama lengkap</label>
@@ -922,19 +922,6 @@
             autocomplete="off"
             autocapitalize="words"
           >
-
-          <label for="lupaPaket">Paket</label>
-          <select id="lupaPaket">
-            <option value="">Pilih paket</option>
-            <option value="A">Paket A (setara SD)</option>
-            <option value="B">Paket B (setara SMP)</option>
-            <option value="C">Paket C (setara SMA)</option>
-          </select>
-
-          <label for="lupaKelas">Kelas</label>
-          <select id="lupaKelas" disabled>
-            <option value="">Pilih paket dulu</option>
-          </select>
 
           <button type="button" class="btn-primary" id="lupaCari">
             Cari NISN
@@ -2096,11 +2083,6 @@ function mulaiTimer() {
     // ================================
     (function () {
 
-      var KELAS = {
-        A: ['Kelas IV', 'Kelas V', 'Kelas VI'],
-        B: ['Kelas VII', 'Kelas VIII', 'Kelas IX'],
-        C: ['Kelas X', 'Kelas XI', 'Kelas XII']
-      };
       var NOMOR_WA = '6282321291933';
       var MAKS_GAGAL = 5;
       var JEDA_MS = 60000;
@@ -2114,8 +2096,6 @@ function mulaiTimer() {
       var toggle = el('lupaToggle');
       var panel = el('lupaPanel');
       var inNama = el('lupaNama');
-      var selPaket = el('lupaPaket');
-      var selKelas = el('lupaKelas');
       var btnCari = el('lupaCari');
       var hasil = el('lupaHasil');
 
@@ -2174,23 +2154,6 @@ function mulaiTimer() {
         if (buka) { inNama.focus(); }
       });
 
-      selPaket.addEventListener('change', function () {
-        var daftar = KELAS[selPaket.value] || [];
-        selKelas.innerHTML = '';
-        var awal = document.createElement('option');
-        awal.value = '';
-        awal.textContent = daftar.length ? 'Pilih kelas' : 'Pilih paket dulu';
-        selKelas.appendChild(awal);
-        daftar.forEach(function (k) {
-          var o = document.createElement('option');
-          o.value = k;
-          o.textContent = k;
-          selKelas.appendChild(o);
-        });
-        selKelas.disabled = !daftar.length;
-        kosongkanHasil();
-      });
-
       async function cari() {
 
         if (sibuk) { return; }
@@ -2203,18 +2166,11 @@ function mulaiTimer() {
         }
 
         var nama = inNama.value.trim().replace(/\s+/g, ' ');
-        var paket = selPaket.value;
-        var kelas = selKelas.value;
 
         if (nama.length < 5) {
           tampilGagal('Ketik nama lengkap kamu sampai selesai.', false);
           return;
         }
-        if (!paket || !kelas) {
-          tampilGagal('Pilih paket dan kelas kamu.', false);
-          return;
-        }
-
         sibuk = true;
         btnCari.disabled = true;
         btnCari.textContent = 'Mencari...';
@@ -2223,9 +2179,7 @@ function mulaiTimer() {
         try {
 
           var res = await supabaseClient.rpc('cari_nisn', {
-            p_nama: nama,
-            p_paket: paket,
-            p_kelas: kelas
+            p_nama: nama
           });
 
           if (res.error) { throw res.error; }
@@ -2240,7 +2194,7 @@ function mulaiTimer() {
               kunciSampai = Date.now() + JEDA_MS;
               tampilGagal('Data belum ditemukan setelah beberapa kali mencoba. Tunggu 1 menit atau hubungi admin.', true);
             } else {
-              tampilGagal('Data tidak ditemukan. Periksa penulisan nama lengkap, paket, dan kelas. Jika tetap gagal, hubungi admin.', true);
+              tampilGagal('Data tidak ditemukan. Periksa penulisan nama lengkap kamu. Jika tetap gagal, hubungi admin.', true);
             }
           }
 
