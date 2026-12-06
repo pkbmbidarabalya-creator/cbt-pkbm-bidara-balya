@@ -870,6 +870,7 @@
         <span class="iuran-badge">Bersifat sukarela</span>
         <h3 id="iuran-judul">Terima kasih telah belajar bersama kami</h3>
         <p id="iuran-teks"></p>
+        <p id="iuran-cara"><b>Cara:</b> simpan QRIS di bawah, buka aplikasi e-wallet atau m-banking, pilih <b>Scan</b>, lalu pilih gambar QRIS dari galeri.</p>
         <img class="iuran-qris" id="iuran-gambar" src="qris-pkbm-modal.jpg" alt="QRIS PKBM Bidara Balya">
         <p class="iuran-kecil">Jika tombol Simpan tidak berfungsi, tekan lama gambar lalu pilih Simpan.</p>
         <p class="iuran-penting">Sebelum membayar, pastikan nama penerima tertulis <b>PKBM BIDARA BALYA, SCHOOL</b>.</p>
@@ -885,9 +886,9 @@
 
   <script>
     /* ===== KONFIGURASI IURAN (isi sebelum diaktifkan) ===== */
-    var IURAN_AKTIF = true;               // ubah ke true kalau sudah siap dipakai siswa
-    var IURAN_NOMINAL = 'Rp 0';            // contoh: 'Rp 25.000' (kalau 'Rp 0', nominal tidak ditampilkan)
-    var IURAN_KETERANGAN = 'iuran kegiatan ujian'; // sesuai keputusan pengurus
+    var IURAN_AKTIF = true;                // ubah ke true kalau sudah siap dipakai siswa
+    var IURAN_NOMINAL = 'Rp 0';            // contoh: 'Rp 25.000' (kalau 'Rp 0', teks otomatis 'nominal bebas')
+    var IURAN_KETERANGAN = 'iuran sukarela'; // dipakai di pesan WhatsApp konfirmasi
     var IURAN_WA = '6282321291933';        // nomor WA admin PKBM: 62..., tanpa + dan tanpa 0 di depan (kalau diisi tidak valid, tombol WA disembunyikan)
     var IURAN_GAMBAR_UNDUH = 'qris-pkbm-unduh.jpg';   // poster yang tersimpan di galeri siswa
     var IURAN_NAMA_FILE = 'QRIS-PKBM-Bidara-Balya.jpg';
@@ -906,16 +907,28 @@
       }).catch(function(){});
     }
 
+    // Nama yang seluruhnya huruf besar dirapikan: "ACHMAD ILYASA" -> "Achmad Ilyasa"
+    function _rapikanNama(nama){
+      nama = String(nama || '').trim();
+      if (nama && nama === nama.toUpperCase()) {
+        nama = nama.toLowerCase().replace(/(^|[\s.\-])([a-z])/g, function(m, p, c){ return p + c.toUpperCase(); });
+      }
+      return nama;
+    }
+
     function isiIuran(nama, nisn){
+      var namaRapi = _rapikanNama(nama);
       var nominalAda = IURAN_NOMINAL && !/^Rp\s*0+$/i.test(String(IURAN_NOMINAL).trim());
-      var teks = 'Halo, ' + nama + '. Bagi yang berkenan, silakan berpartisipasi dalam ' +
-        IURAN_KETERANGAN + (nominalAda ? ' sebesar ' + IURAN_NOMINAL : '') + '. ' +
-        'Simpan QRIS di bawah, lalu unggah dari galeri lewat menu Scan di e-wallet atau m-banking. ' +
-        'Tidak wajib dan tidak memengaruhi ujian.';
+      var teksNominal = nominalAda
+        ? 'Nominal yang disarankan: ' + IURAN_NOMINAL + '.'
+        : 'Nominal bebas, sesuai kemampuan.';
+      var teks = 'Halo, ' + namaRapi + '. Bagi yang berkenan, Anda dapat berpartisipasi untuk membantu ' +
+        'kelancaran kegiatan pembelajaran di PKBM Bidara Balya. ' + teksNominal + ' ' +
+        'Partisipasi ini bersifat sukarela dan tidak memengaruhi ujian maupun nilai Anda.';
       document.getElementById('iuran-teks').textContent = teks;
       var waBtn = document.getElementById('iuran-wa');
       if (/^62\d{8,13}$/.test(IURAN_WA)) {
-        var pesan = 'Halo Admin PKBM Bidara Balya, saya ' + nama + ' (NISN ' + nisn +
+        var pesan = 'Halo Admin PKBM Bidara Balya, saya ' + namaRapi + ' (NISN ' + nisn +
           ') sudah melakukan pembayaran ' + IURAN_KETERANGAN + '. Bukti pembayaran saya lampirkan di chat ini.';
         waBtn.href = 'https://wa.me/' + IURAN_WA + '?text=' + encodeURIComponent(pesan);
         waBtn.style.display = 'block';
