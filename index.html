@@ -374,6 +374,93 @@
       line-height: 1.6;
     }
 
+    /* ============ KARTU UJIAN PER HARI ============ */
+
+    .hari-card {
+      padding: 18px;
+      background: var(--blue-50);
+      border: 1px solid #dbeafe;
+      border-radius: 18px;
+      margin-bottom: 14px;
+    }
+
+    .hari-card.selesai {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+
+    .hari-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .hari-title {
+      font-family: 'Poppins', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .hari-status {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 20px;
+      white-space: nowrap;
+      background: white;
+      color: var(--blue-700);
+      border: 1px solid #bfdbfe;
+    }
+
+    .hari-card.selesai .hari-status {
+      background: var(--green);
+      color: white;
+      border-color: var(--green);
+    }
+
+    .hari-sub {
+      color: var(--slate);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .hari-mapel-list {
+      list-style: none;
+      margin: 0 0 14px;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hari-mapel-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      padding: 9px 12px;
+      background: white;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .hari-mapel-list li.done {
+      color: #15803d;
+      border-color: #bbf7d0;
+    }
+
+    .hari-mapel-list .mapel-nilai {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
     .footer {
       text-align: center;
       margin-top: 6px;
@@ -966,19 +1053,10 @@
           <span id="studentKelas"></span>
         </div>
 
-        <div class="exam-card">
-
-          <h2>Matematika</h2>
-
-          <p>
-            Semester 1 • Hari 1<br>
-            25 Soal • 45 Menit
-          </p>
-
-          <button class="btn-primary" onclick="mulaiUjian()">
-            Mulai Ujian
-          </button>
-
+        <div id="examList">
+          <div class="exam-card">
+            <p style="margin-bottom:0">Memuat jadwal ujian...</p>
+          </div>
         </div>
 
         <button class="iuran-info" id="iuran-info-btn" type="button" onclick="bukaIuran()">
@@ -1282,7 +1360,7 @@
   // CARI UJIAN AKTIF UNTUK PAKET & KELAS INI
   // =========================================
 
-  const examCard = document.querySelector(".exam-card");
+  const examCard = document.getElementById("examList");
 
   try {
 
@@ -1304,33 +1382,102 @@
 
       if (examCard) {
         examCard.innerHTML =
-          "<p>Belum ada ujian yang diaktifkan untuk Paket " +
+          '<div class="exam-card"><p style="margin-bottom:0">' +
+          "Belum ada ujian yang diaktifkan untuk Paket " +
           siswa.paket + ", " + siswa.kelas +
-          ". Silakan hubungi admin.</p>";
+          ". Silakan hubungi admin.</p></div>";
       }
 
       return;
     }
 
-    const ujianPertama = ujianAktifList[0];
+    // =========================================
+    // CEK MAPEL YANG SUDAH DIKERJAKAN
+    // (kalau gagal, kartu tetap tampil tanpa status)
+    // =========================================
 
-    window.semesterUjian = ujianPertama.semester;
-    window.hariUjian = ujianPertama.hari;
+    const nilaiSelesai = {};
+
+    try {
+      const { data: hasilDash } =
+        await supabaseClient
+          .from("hasil_ujian")
+          .select("ujian_id, nilai")
+          .eq("siswa_id", siswa.id)
+          .in("ujian_id", ujianAktifList.map(function(u) { return u.id; }));
+
+      (hasilDash || []).forEach(function(h) {
+        nilaiSelesai[h.ujian_id] = h.nilai;
+      });
+    } catch (e) {
+      console.error(e);
+    }
+
+    // =========================================
+    // KELOMPOKKAN PER SEMESTER + HARI
+    // =========================================
+
+    const kelompok = {};
+
+    ujianAktifList.forEach(function(u) {
+      const kunci = u.semester + "-" + u.hari;
+      if (!kelompok[kunci]) {
+        kelompok[kunci] = { semester: u.semester, hari: u.hari, ujian: [] };
+      }
+      kelompok[kunci].ujian.push(u);
+    });
+
+    const daftarKelompok = Object.keys(kelompok)
+      .map(function(k) { return kelompok[k]; })
+      .sort(function(a, b) {
+        return (Number(a.semester) - Number(b.semester)) ||
+               (Number(a.hari) - Number(b.hari));
+      });
+
+    const esc = function(teks) {
+      return String(teks == null ? "" : teks)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    };
 
     if (examCard) {
 
-      const daftarMapel = ujianAktifList
-        .map(function(u) { return u.mapel; })
-        .join(", ");
+      examCard.innerHTML = daftarKelompok.map(function(g) {
 
-      examCard.innerHTML = `
-        <h2>${daftarMapel}</h2>
-        <p>
-          Semester ${ujianPertama.semester} • Hari ${ujianPertama.hari}<br>
-          ${ujianAktifList.length} Mata Pelajaran
-        </p>
-        <button onclick="mulaiUjian()">Mulai Ujian</button>
-      `;
+        const selesai = g.ujian.filter(function(u) {
+          return nilaiSelesai[u.id] !== undefined;
+        }).length;
+
+        const semua = selesai === g.ujian.length;
+
+        const itemMapel = g.ujian.map(function(u) {
+          const sudah = nilaiSelesai[u.id] !== undefined;
+          return '<li class="' + (sudah ? "done" : "") + '">' +
+                   "<span>" + esc(u.mapel) + "</span>" +
+                   (sudah
+                     ? '<span class="mapel-nilai">✓ Nilai ' + esc(nilaiSelesai[u.id]) + "</span>"
+                     : "") +
+                 "</li>";
+        }).join("");
+
+        return '<div class="hari-card' + (semua ? " selesai" : "") + '">' +
+                 '<div class="hari-head">' +
+                   '<div class="hari-title">Hari ' + esc(g.hari) + "</div>" +
+                   '<span class="hari-status">' +
+                     (semua ? "✓ Selesai" : selesai + " / " + g.ujian.length + " selesai") +
+                   "</span>" +
+                 "</div>" +
+                 '<div class="hari-sub">Semester ' + esc(g.semester) + " • " +
+                   g.ujian.length + " Mata Pelajaran</div>" +
+                 '<ul class="hari-mapel-list">' + itemMapel + "</ul>" +
+                 '<button class="btn-primary" onclick="mulaiUjian(' +
+                   Number(g.semester) + "," + Number(g.hari) + ')">' +
+                   (semua ? "Lihat Hasil" : "Mulai Ujian") +
+                 "</button>" +
+               "</div>";
+
+      }).join("");
     }
 
   } catch (err) {
@@ -1366,7 +1513,7 @@
     // MULAI UJIAN
     // ================================
 
- async function mulaiUjian() {
+ async function mulaiUjian(semesterDipilih, hariDipilih) {
 
     // Ambil data siswa yang sedang login
     const siswa = JSON.parse(sessionStorage.getItem("siswa"));
@@ -1380,8 +1527,8 @@
     // PENGATURAN SEMESTER & HARI
     // =========================================
 
-    const semesterUjian = Number(window.semesterUjian || 1);
-    const hariUjian = Number(window.hariUjian || 1);
+    const semesterUjian = Number(semesterDipilih || window.semesterUjian || 1);
+    const hariUjian = Number(hariDipilih || window.hariUjian || 1);
 
     // =========================================
     // CARI SEMUA UJIAN YANG SESUAI
